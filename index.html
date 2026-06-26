@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0A0A0F" />
+    <meta
+      name="description"
+      content="appStore-Blog · 会自己写文章的极客博客。前端 React + Vite，后端 minimax 大模型驱动，输入一段话/URL/图片/文档，自动生成含文字、流程图、代码块的博客。"
+    />
+    <meta name="author" content="appStoreQAQ" />
+    <meta name="keywords" content="AI 博客, 极客博客, minimax, 个人博客, 程序员, 流程图, 科技感" />
+
+    <!--
+      Content-Security-Policy：
+      - default-src 'self'：只允许本站资源
+      - script-src 'unsafe-inline' 'unsafe-eval' blob:：Vite 注入 + 可能的内联脚本
+      - style-src 'unsafe-inline' + Google Fonts：动态主题 + 字体
+      - img-src 'self' data: blob: https:：允许 HTTPS 图片（AI 输出可能含 picsum 占位图）
+      - connect-src 'self' + HF Space：允许调用后端 API
+      注：frame-ancestors 必须通过 HTTP header 设置，不能放在 meta tag 里（浏览器会忽略）。
+      生产部署时由后端/CDN 在响应头中注入 X-Frame-Options: DENY。
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self';
+               script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:;
+               style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+               font-src 'self' https://fonts.gstatic.com data:;
+               img-src 'self' data: blob: https:;
+               connect-src 'self' https://appstoreqaq-appstore-blog-ai.hf.space https://huggingface.co https://*.hf.space;
+               base-uri 'self';
+               form-action 'self';
+               object-src 'none';"
+    />
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Permissions-Policy"
+      content="camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()"
+    />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="appStore-Blog · 会自己写文章的极客博客" />
+    <meta
+      property="og:description"
+      content="前端 React + Vite 部署 GitHub Pages，后端 minimax 大模型部署 Hugging Face Spaces。"
+    />
+    <meta property="og:locale" content="zh_CN" />
+
+    <!-- Google Fonts：JetBrains Mono + Inter + Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+
+    <title>appStore-Blog · AI Driven · By appStoreQAQ</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

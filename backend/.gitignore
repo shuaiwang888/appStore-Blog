@@ -1,0 +1,32 @@
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv
+venv
+env
+.env
+.env.local
+*.egg-info
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Build artifacts
+build/
+dist/
+
+# Local data
+.data/
+data/posts/*
+!data/posts/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Logs
+*.log

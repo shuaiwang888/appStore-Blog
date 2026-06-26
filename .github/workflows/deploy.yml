@@ -1,0 +1,150 @@
+name: Deploy (Frontend + Backend)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # 注意：故意不监听 pull_request，避免 PR 触发 GITHUB_TOKEN 写入
+
+# 同时只跑一个部署
+concurrency:
+  group: deploy-monorepo
+  cancel-in-progress: true
+
+# 最小权限：job 默认 read-all
+permissions:
+  contents: read
+
+jobs:
+  # ──────────── 前端：构建并部署到 GitHub Pages ────────────
+  frontend:
+    name: Frontend → GitHub Pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # peaceiris push 用
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install frontend deps
+        run: npm ci
+
+      - name: Build frontend
+        env:
+          # GitHub Pages 子路径：/appStore-Blog/
+          VITE_BASE: /appStore-Blog/
+          VITE_PUBLIC_EMAIL: ${{ secrets.VITE_PUBLIC_EMAIL }}
+          VITE_PUBLIC_PHONE: ${{ secrets.VITE_PUBLIC_PHONE }}
+          # 后端 base URL —— 部署后指向 HF Space
+          VITE_API_BASE: ${{ secrets.VITE_API_BASE }}
+          # 作者鉴权 Token（编辑入口可见性 + 后端写权限校验）
+          VITE_ADMIN_TOKEN: ${{ secrets.VITE_ADMIN_TOKEN }}
+        run: npm run build
+
+      - name: Disable Jekyll processing
+        run: touch dist/.nojekyll
+
+      - name: Deploy to gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          force_orphan: true
+          keep_files: false
+          enable_jekyll: false
+
+  # ──────────── 后端：推 backend/ 子目录到 HF Space ────────────
+  backend:
+    name: Backend → Hugging Face Space
+    runs-on: ubuntu-latest
+    # 不需要 contents:write(我们推 HF 而非 GitHub)
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Smoke-test backend imports
+        # 校验 backend/ 下的 Python 代码没有语法错误(不部署,只验证)
+        working-directory: backend
+        run: |
+          python -c "import ast, pathlib; [ast.parse(p.read_text()) for p in pathlib.Path('app').rglob('*.py')]"
+          pip install --quiet --dry-run -r requirements.txt
+
+      - name: Push backend/ to HF Space
+        env:
+          HF_USER: appStoreQAQ
+          HF_SPACE: appStore-Blog-AI
+          # 用 deploy key 推 HF(避免用 GITHUB_TOKEN,HF 不认)
+          HF_SSH_KEY: ${{ secrets.HF_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/hf-deploy
+          cd /tmp/hf-deploy
+          rm -rf ./* ./.[!.]* 2>/dev/null || true
+
+          # 配 SSH key
+          mkdir -p ~/.ssh
+          echo "$HF_SSH_KEY" > ~/.ssh/hf_deploy_key
+          chmod 600 ~/.ssh/hf_deploy_key
+          cat > ~/.ssh/config <<EOF
+          Host hf.co
+            HostName hf.co
+            User git
+            IdentityFile ~/.ssh/hf_deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking no
+          EOF
+
+          # 克隆 Space
+          git clone "git@hf.co:${HF_USER}/${HF_SPACE}" .
+          # 同步 backend/ 内容到 Space 根(Space 期望 Dockerfile 在顶层)
+          rsync -av --delete \
+            --exclude='.venv' --exclude='__pycache__' \
+            --exclude='.env' --exclude='.env.local' \
+            --exclude='*.log' --exclude='tests' \
+            "${GITHUB_WORKSPACE}/backend/" ./
+          # 删掉 .gitkeep 空目录占位
+          rm -rf ./data/posts/.gitkeep 2>/dev/null || true
+
+          # HF Space 端 .gitignore
+          cat > .gitignore <<'GITEOF'
+          __pycache__/
+          *.py[cod]
+          .venv/
+          venv/
+          env/
+          .env
+          .env.local
+          .data/
+          data/posts/
+          *.db
+          *.sqlite
+          *.log
+          .DS_Store
+          GITEOF
+
+          git config user.name "deploy-bot"
+          git config user.email "deploy@local"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes to commit"
+          else
+            git commit -m "deploy: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            git push origin main
+            echo "✓ pushed to HF Space"
+          fi
