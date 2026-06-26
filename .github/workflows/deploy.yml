@@ -28,14 +28,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.6.0
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
+          cache: 'pnpm'
 
       - name: Install frontend deps
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Build frontend
         env:
@@ -47,7 +52,7 @@ jobs:
           VITE_API_BASE: ${{ secrets.VITE_API_BASE }}
           # 作者鉴权 Token（编辑入口可见性 + 后端写权限校验）
           VITE_ADMIN_TOKEN: ${{ secrets.VITE_ADMIN_TOKEN }}
-        run: npm run build
+        run: pnpm run build
 
       - name: Disable Jekyll processing
         run: touch dist/.nojekyll
