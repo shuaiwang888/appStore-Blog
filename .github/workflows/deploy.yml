@@ -89,39 +89,33 @@ jobs:
         env:
           HF_USER: appStoreQAQ
           HF_SPACE: appStore-Blog-AI
-          # 用 deploy key 推 HF(避免用 GITHUB_TOKEN,HF 不认)
-          HF_SSH_KEY: ${{ secrets.HF_SSH_KEY }}
+          # 用 HF write token 走 HTTPS(避免 SSH key 权限管理)
+          # 来自 https://huggingface.co/settings/tokens (Write scope)
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir -p /tmp/hf-deploy
-          cd /tmp/hf-deploy
-          rm -rf ./* ./.[!.]* 2>/dev/null || true
+          DEPLOY_DIR=/tmp/hf-deploy
+          rm -rf "${DEPLOY_DIR}"
+          mkdir -p "${DEPLOY_DIR}"
+          cd "${DEPLOY_DIR}"
 
-          # 配 SSH key
-          mkdir -p ~/.ssh
-          echo "$HF_SSH_KEY" > ~/.ssh/hf_deploy_key
-          chmod 600 ~/.ssh/hf_deploy_key
-          cat > ~/.ssh/config <<EOF
-          Host hf.co
-            HostName hf.co
-            User git
-            IdentityFile ~/.ssh/hf_deploy_key
-            IdentitiesOnly yes
-            StrictHostKeyChecking no
-          EOF
+          # 克隆 Space(HTTPS,走 spaces/ 路径)
+          SPACE_URL="https://${HF_USER}:${HF_TOKEN}@huggingface.co/spaces/${HF_USER}/${HF_SPACE}.git"
+          git clone "${SPACE_URL}" .
 
-          # 克隆 Space
-          git clone "git@hf.co:${HF_USER}/${HF_SPACE}" .
           # 同步 backend/ 内容到 Space 根(Space 期望 Dockerfile 在顶层)
+          # 关键: --exclude='.git' 防止 rsync --delete 把 .git 目录清掉
           rsync -av --delete \
+            --exclude='.git' \
             --exclude='.venv' --exclude='__pycache__' \
             --exclude='.env' --exclude='.env.local' \
             --exclude='*.log' --exclude='tests' \
             "${GITHUB_WORKSPACE}/backend/" ./
+
           # 删掉 .gitkeep 空目录占位
           rm -rf ./data/posts/.gitkeep 2>/dev/null || true
 
-          # HF Space 端 .gitignore
+          # HF Space 端 .gitignore(防止 .venv/__pycache__/data 污染 HF repo)
           cat > .gitignore <<'GITEOF'
           __pycache__/
           *.py[cod]
@@ -145,6 +139,6 @@ jobs:
             echo "no changes to commit"
           else
             git commit -m "deploy: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            git push origin main
+            git push "${SPACE_URL}" main
             echo "✓ pushed to HF Space"
           fi
